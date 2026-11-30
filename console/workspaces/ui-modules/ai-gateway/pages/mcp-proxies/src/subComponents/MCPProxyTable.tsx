@@ -38,7 +38,9 @@ import {
   absoluteRouteMap,
   type MCPProxyListItem,
 } from "@agent-management-platform/types";
+import { DiscoveredChip } from "@agent-management-platform/views";
 import { useResourceAccess } from "@agent-management-platform/feature-management";
+import { discoveredNotice } from "../utils/discoveredNotice";
 
 interface MCPProxyTableProps {
   /** CTA shown in the empty state; the page owns how a server gets registered. */
@@ -112,6 +114,7 @@ export function MCPProxyTable({ createAction }: MCPProxyTableProps) {
           {filteredProxies.map((proxy: MCPProxyListItem) => {
             const displayName = proxy.name ?? proxy.id ?? "MCP Server";
             const proxyId = proxy.id;
+            const isDiscovered = proxy.origin === "gateway";
             return (
               <ListingTable.Row
                 key={proxyId ?? displayName}
@@ -146,6 +149,9 @@ export function MCPProxyTable({ createAction }: MCPProxyTableProps) {
                     <Typography variant="body2" fontWeight={500} noWrap>
                       {displayName}
                     </Typography>
+                    {isDiscovered && (
+                      <DiscoveredChip gatewayName={proxy.sourceGatewayName} />
+                    )}
                   </Stack>
                 </ListingTable.Cell>
                 <ListingTable.Cell>
@@ -163,10 +169,19 @@ export function MCPProxyTable({ createAction }: MCPProxyTableProps) {
                   onClick={(event) => event.stopPropagation()}
                 >
                   {proxyId && canWrite ? (
-                    <Tooltip title="Delete MCP Server">
+                    <Tooltip
+                      title={
+                        isDiscovered
+                          ? discoveredNotice(proxy.sourceGatewayName)
+                          : "Delete MCP Server"
+                      }
+                    >
+                      <span>
                       <IconButton
                         color="error"
                         size="small"
+                        aria-label="Delete MCP Server"
+                        disabled={isDiscovered}
                         onClick={() =>
                           addConfirmation({
                             analytics: { entity: "mcp-proxy", action: "delete" },
@@ -185,6 +200,7 @@ export function MCPProxyTable({ createAction }: MCPProxyTableProps) {
                       >
                         <Trash size={16} />
                       </IconButton>
+                      </span>
                     </Tooltip>
                   ) : null}
                 </ListingTable.Cell>
