@@ -25,6 +25,7 @@ import {
   ListingTable,
   Stack,
   TablePagination,
+  Tooltip,
   Typography,
 } from "@wso2/oxygen-ui";
 import { ServerCog, Trash } from "@wso2/oxygen-ui-icons-react";
@@ -40,8 +41,10 @@ import {
   useConfirmationDialog,
 } from "@agent-management-platform/shared-component";
 import { absoluteRouteMap } from "@agent-management-platform/types";
-import { FadeIn } from "@agent-management-platform/views";
+import { DiscoveredChip, FadeIn } from "@agent-management-platform/views";
 import { useResourceAccess } from "@agent-management-platform/feature-management";
+
+import { discoveredNotice } from "../utils/discoveredNotice";
 
 interface LLMProviderTableProps {
   /** CTA shown in the empty state; the page owns how a provider gets created. */
@@ -170,6 +173,10 @@ export function LLMProviderTable({ createAction }: LLMProviderTableProps) {
                 provider.uuid;
               const templateDisplayName =
                 templateDisplayNameMap[provider.template] ?? provider.template;
+              const isDiscovered = provider.origin === "gateway";
+              // A discovered provider runs on its gateway until it lists none;
+              // unknown counts as running.
+              const runsOnGateway = isDiscovered && (provider.gateways?.length ?? 1) > 0;
               return (
                 <ListingTable.Row
                   key={provider.uuid}
@@ -208,6 +215,9 @@ export function LLMProviderTable({ createAction }: LLMProviderTableProps) {
                       <Typography variant="body2" fontWeight={500}>
                         {displayName}
                       </Typography>
+                      {isDiscovered && (
+                        <DiscoveredChip gatewayName={provider.sourceGatewayName} />
+                      )}
                     </Stack>
                   </ListingTable.Cell>
 
@@ -249,17 +259,25 @@ export function LLMProviderTable({ createAction }: LLMProviderTableProps) {
                     >
                       {hoveredId === provider.uuid && canWrite ? (
                         <FadeIn>
+                          <Tooltip
+                            title={runsOnGateway ? discoveredNotice(provider.sourceGatewayName) : ""}
+                          >
+                            <span>
                           <Button
                               variant="outlined"
                               color="error"
                               size="small"
                               startIcon={<Trash size={14} />}
+                              disabled={runsOnGateway}
                               onClick={() =>
                                 addConfirmation({
                                   analytics: { entity: "llm-provider", action: "delete" },
                                   title: "Delete LLM Provider",
                                   description:
-                                    "Are you sure you want to delete this provider? This action cannot be undone.",
+                                    "Are you sure you want to delete this provider? This action cannot be undone." +
+                                    (isDiscovered
+                                      ? " It is removed from Agent Manager only; the gateway is not changed."
+                                      : ""),
                                   confirmButtonText: "Delete",
                                   confirmButtonColor: "error",
                                   confirmButtonIcon: <Trash size={16} />,
@@ -273,6 +291,8 @@ export function LLMProviderTable({ createAction }: LLMProviderTableProps) {
                             >
                               Delete
                             </Button>
+                            </span>
+                          </Tooltip>
                         </FadeIn>
                       ) : provider.createdAt ? (
                         <Typography variant="caption" color="text.secondary">
